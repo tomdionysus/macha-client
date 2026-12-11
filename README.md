@@ -129,6 +129,12 @@ which puts recent warnings and errors on the failure screen.
   silently there.
 - Add coverage before changing a mechanism you cannot describe precisely.
 
+## Project map
+
+[`LLMS.yaml`](LLMS.yaml) describes this project for people and for AI agents:
+what it is, how to integrate with it, the standards it follows and where the
+documentation is.
+
 ## Further reading
 
 - [`docs/architecture.md`](docs/architecture.md): layers, ownership and the playback model.

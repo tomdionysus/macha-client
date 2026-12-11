@@ -1,0 +1,232 @@
+# LLMS.yaml: a map of this project for people, AI agents and other software.
+#
+# It says what the project is and why it exists, how to integrate with it
+# directly or over a protocol, which standards it follows, what it publishes,
+# what it depends on, and which other projects it belongs with.
+#
+# It is an index, not the documentation. Follow the paths and URLs it gives
+# for the authoritative detail; paths are relative to this file. It describes
+# the project and instructs nobody: nothing here asks you to run or change
+# anything.
+#
+# No prior knowledge of the convention is needed to read it. The format is
+# defined at https://tomdionysus.github.io/LLMS.yaml/
+
+$schema: https://tomdionysus.github.io/LLMS.yaml/schema/v1.yaml
+
+project:
+  name: Macha client
+  description: >-
+    The web and television client of the Macha media server. It browses the
+    catalogue, decides how each title is delivered and plays it, and manages
+    the library and its accounts.
+  purpose: >-
+    Let the owner of a media library browse, play and look after it from a
+    browser or a television, with no service outside their own cluster.
+  kind: application
+  status: beta
+  version: "0.21.0"
+  license: GPL-3.0-or-later
+  repository: https://github.com/tomdionysus/macha-client
+  manifest: https://raw.githubusercontent.com/tomdionysus/macha-client/HEAD/LLMS.yaml
+  checked_against: "0.21.0"
+  intent:
+    goals:
+      - One React codebase serves browsers, Samsung Tizen and Android TV.
+      - Playback carries on when a node fails or a stream has to be replaced.
+      - Every title says whether it can be played now.
+    non_goals:
+      - Cloud services, advertising, recommendations, social activity and a global watchlist.
+      - Logic that a client without a DOM would need too. That belongs in Macha core.
+    principles:
+      - The server states facts and the client chooses how to play.
+      - What the viewer asks for never waits behind caching or bookkeeping.
+      - Nothing is fetched from third parties. Fonts are in the bundle.
+    audience:
+      - People who run a Macha cluster.
+      - Developers of the client, or of another one that needs an example.
+  context:
+    environment:
+      - Current browsers, Chromium 47 on Samsung televisions with Tizen 3, and the WebView of Android TV.
+    constraints:
+      - Chromium 47 lacks CSS grid, flex gap and custom properties, so style and focus changes are checked on the television.
+      - The Samsung build plays MPEG-TS segments, as fragmented MP4 fails there.
+      - A page served over https cannot use a node that has only http.
+
+stack:
+  name: The Tir stack
+  description: Self-hosted projects that share one network layer, one store and one set of conventions.
+  role: The user interface of the Macha media server in browsers and on televisions.
+  projects:
+    - name: Macha
+      description: The media server, which runs as a cluster of nodes.
+      relationship: builds-on
+      repository: https://github.com/tomdionysus/macha
+      manifest: https://raw.githubusercontent.com/tomdionysus/macha/HEAD/LLMS.yaml
+    - name: Macha core
+      description: The library with everything a client does that is not presentation.
+      relationship: builds-on
+      repository: https://github.com/tomdionysus/macha-core-npm
+      manifest: https://raw.githubusercontent.com/tomdionysus/macha-core-npm/HEAD/LLMS.yaml
+
+integration:
+  - kind: self-hosted
+    name: Served by a Macha node
+    description: Build the web bundle and put it in the directory the node's web.root names. The client then uses that node.
+    use_when: You run a Macha cluster and want its web interface. This is the normal route.
+    interfaces: [Web interface]
+    documentation:
+      path: README.md
+      section: Deploy
+    requirements:
+      - Node.js 20 or later to build. No prebuilt bundle is published.
+      - Files of earlier builds stay in place, as open pages still fetch them.
+  - kind: self-hosted
+    name: Served by a static host
+    description: Serve the bundle from any web server that answers unknown paths with index.html, with the nodes' addresses built in.
+    use_when: The page and the cluster are served from different places.
+    interfaces: [Web interface, Build configuration]
+    documentation:
+      path: README.md
+      section: Install
+  - kind: source
+    name: Television builds
+    description: Build and install the application for Samsung Tizen, or the APK for Android TV.
+    use_when: The client is to run on a television.
+    interfaces: [Web interface, Build configuration]
+    documentation: [README.md, platforms/android/README.md]
+    requirements:
+      - The Tizen command-line tools and a certificate profile for Samsung, or the Android SDK for Android TV.
+
+interfaces:
+  - name: Web interface
+    kind: user-interface
+    direction: provides
+    description: Browsing, playback, the metadata editor, unmatched files, accounts and cluster status. It shows only what the session's roles allow.
+    specification:
+      path: docs/architecture.md
+      authority: reference
+  - name: Build configuration
+    kind: configuration
+    direction: provides
+    description: The addresses of the Macha nodes, in VITE_MACHA_SERVER or VITE_MACHA_SERVERS. With none, the client uses the node that served it, or asks.
+    specification:
+      path: .env.example
+      authority: reference
+  - name: Macha HTTP API
+    kind: api
+    direction: consumes
+    provided_by:
+      project: Macha
+    role: client
+    description: Reached through Macha core on any node of the cluster, except for the manifest of subtitle segments, which the client reads itself.
+    versions: [v1]
+    transports: [http]
+    authentication: A bearer token from a session Macha core opens. Links to artwork and streams are signed and carry none.
+    specification:
+      - path: docs/server-api.md
+        authority: informative
+        description: What this client relies on.
+      - url: https://github.com/tomdionysus/macha/blob/HEAD/docs/api.md
+        authority: normative
+    standards: [HLS]
+
+standards:
+  - name: HLS
+    title: HTTP Live Streaming
+    publisher: IETF
+    identifier: RFC 8216
+    url: https://www.rfc-editor.org/rfc/rfc8216
+    relationship: uses
+    conformance: Played by hls.js over Media Source Extensions in browsers and on Android TV, and by the television's own player on Samsung.
+
+dependencies:
+  - name: Macha
+    kind: project
+    relationship: requires
+    needed_for: [runtime]
+    url: https://github.com/tomdionysus/macha
+    manifest: https://raw.githubusercontent.com/tomdionysus/macha/HEAD/LLMS.yaml
+    description: The server the client browses and plays from.
+  - name: Macha core
+    kind: project
+    relationship: requires
+    needed_for: [build, runtime]
+    version: "^0.22.0"
+    url: https://github.com/tomdionysus/macha-core-npm
+    manifest: https://raw.githubusercontent.com/tomdionysus/macha-core-npm/HEAD/LLMS.yaml
+    description: Taken from npm as @machafoundation/core.
+  - name: React
+    kind: library
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://react.dev/
+    description: With React Router for the routes.
+  - name: hls.js
+    kind: library
+    relationship: requires
+    needed_for: [build, runtime]
+    version: "1.6.18"
+    url: https://github.com/video-dev/hls.js
+  - name: Vite
+    kind: tool
+    relationship: requires
+    needed_for: [build]
+    url: https://vite.dev/
+
+components:
+  - name: Screens
+    description: One module for each route.
+    path: src/screens/
+    interfaces: [Web interface]
+  - name: Shared presentation
+    description: The components the screens share.
+    path: src/components/
+  - name: Application
+    description: The router, and the hooks for services, playback and the session.
+    path: src/app/
+  - name: Platform adapters
+    description: The player and platform for browsers, Samsung and Android, which Macha core drives.
+    path: src/platform/
+  - name: Viewer text
+    description: The words a viewer sees, in one module.
+    path: src/text/
+  - name: Television hosts
+    description: The Android WebView shell, and stubs of a Tizen host that is not built.
+    path: platforms/
+
+documentation:
+  - title: Overview, building and deploying
+    path: README.md
+    kind: overview
+  - title: Architecture
+    path: docs/architecture.md
+    kind: architecture
+    description: Layers, ownership, playback, routing and television focus.
+  - title: Principles and laws
+    path: docs/principles-and-laws.md
+    kind: architecture
+    description: The constraints on every change, and the review gates.
+  - title: Using the Macha API
+    path: docs/server-api.md
+    kind: reference
+  - title: Replacing a playing generation
+    path: docs/playback-handover.md
+    kind: architecture
+    description: How one stream takes over from another without interruption.
+  - title: Android TV host
+    path: platforms/android/README.md
+    kind: guide
+  - title: Changelog
+    path: CHANGELOG.md
+    kind: changelog
+
+verification:
+  - title: Unit and component tests
+    path: src/
+    kind: tests
+    description: Beside the code they test, run by Vitest.
+  - title: Read-ahead worker tests
+    path: tests/
+    kind: tests
+    description: The service worker that reads ahead when a file is played as stored.
